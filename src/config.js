@@ -3,10 +3,12 @@ export function sandboxMode(config, search) {
   if (config.demo) return { available: false, active: false };
   return { available: true, active: new URLSearchParams(search).get('sandbox') === '1' };
 }
+// Unfilled template values. A real project may contain the word "example" (my-example-app), so only whole placeholder shapes match.
+const PLACEHOLDER_VALUE = /REPLACE|YOUR_|^example(?:$|[-._])|(?:^|\.)example\.(?:com|org|net)$/i;
 export function resolveConfig(value) {
   if (value === undefined || value === null) return { demo: true, firebase: PLACEHOLDER };
   const firebase = value.firebase;
-  if (!firebase || ['apiKey', 'projectId', 'appId', 'authDomain'].some(k => typeof firebase[k] !== 'string' || !firebase[k].trim() || /REPLACE|YOUR_|example/i.test(firebase[k])) || typeof value.appCheckSiteKey !== 'string' || !value.appCheckSiteKey.trim() || /REPLACE|YOUR_/i.test(value.appCheckSiteKey) || typeof value.cloudModel !== 'string' || !value.cloudModel.trim() || /REPLACE|YOUR_/i.test(value.cloudModel)) throw new Error('Configuration is incomplete. Use real local settings or remove the file for Demo mode.');
+  if (!firebase || ['apiKey', 'projectId', 'appId', 'authDomain'].some(k => typeof firebase[k] !== 'string' || !firebase[k].trim() || PLACEHOLDER_VALUE.test(firebase[k])) || typeof value.appCheckSiteKey !== 'string' || !value.appCheckSiteKey.trim() || /REPLACE|YOUR_/i.test(value.appCheckSiteKey) || typeof value.cloudModel !== 'string' || !value.cloudModel.trim() || /REPLACE|YOUR_/i.test(value.cloudModel)) throw new Error('Configuration is incomplete. Use real local settings or remove the file for Demo mode.');
   return { demo: false, firebase, appCheckSiteKey: value.appCheckSiteKey, cloudModel: value.cloudModel };
 }
 export async function loadConfig() {

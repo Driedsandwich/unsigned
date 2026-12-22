@@ -7,7 +7,7 @@ A SwiftUI respondent screen that runs the rewrite on the phone with Apple Founda
 1. Copy your own `GoogleService-Info.plist` to `ios/Sources/` (git-ignored).
 2. `xcodegen generate --spec ios/project.yml --project ios`
 3. `xcodebuild -project ios/UnsignediOS.xcodeproj -scheme UnsignediOS -destination 'id=<device>' -allowProvisioningUpdates DEVELOPMENT_TEAM=<your team> build`
-4. Debug runs read an App Check debug value from the launch environment (`FIRAAppCheckDebugToken`); no value is stored in this repo. `-autorunDemo` runs the whole flow without touching the screen and writes `Documents/shots/*.png` and `Documents/result.json`.
+4. Debug runs read an App Check debug value from the launch environment (`FIRAAppCheckDebugToken`); no value is stored in this repo. Release builds use the DeviceCheck provider instead, so register the app for DeviceCheck in your Firebase project first (the Release build and a real device run were not checked here). `-autorunDemo` runs the whole flow without touching the screen and writes `Documents/shots/*.png` and `Documents/result.json`.
 5. `ios/tools/parity.sh` compares `Domain.swift` with `src/domain.js` on fixed cases (needs `swiftc` and `node`).
 
 ## What runs where

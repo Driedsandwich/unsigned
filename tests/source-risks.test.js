@@ -51,7 +51,7 @@ test('Model source candidates require exact text and identifying evidence', () =
     { text: 'met', category: 'other identifying detail' },
     { text: '.', category: 'weekday' }
   ];
-  assert.deepEqual(riskSpans(original, candidates), expected);
+  assert.deepEqual(riskSpans(original, candidates, []), expected); // AI evidence alone, without the rule layer
 });
 
 for (const { language, original, neutral, details } of [
