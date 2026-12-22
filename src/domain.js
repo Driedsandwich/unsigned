@@ -93,10 +93,11 @@ export function riskSpans(raw, candidate, ruleRisks = ruleBasedSourceRisks(raw))
 }
 const JA_NAME = /(?:[\u30A0-\u30FF]|[\u4E00-\u9FFF]){1,6}(?:さん|くん|ちゃん|様|氏)/gu;
 const JA_DATE = /\d{1,2}月\d{1,2}日|\d{1,2}\/\d{1,2}/gu;
-const JA_WEEKDAY_PAREN = /\([月火水木金土日]\)/gu;
+const JA_WEEKDAY_PAREN = /[(（][月火水木金土日][)）]/gu;
 const JA_SOLE_SOURCE = /(?:唯一の|一人だけの|ただ一人の|たった一人の|自分だけが|唯一|一人だけ|ただ一人|たった一人|自分だけ)(?:[のがとして、,\s]*)(?:[\u30A0-\u30FF\u4E00-\u9FFFA-Za-z]+)*(?:担当|リード|リーダー|QA|テスター|検証|リリース|デザイナー|エンジニア|アナリスト|品質)[\u30A0-\u30FF\u4E00-\u9FFFA-Za-z]*/gu;
 const EN_SOLE_SOURCE = /\b(?:only|sole|single)\b(?:\s+[\w.'-]+){0,3}/giu;
-const EN_NAME = /(?<![\p{L}\p{N}])([A-Z][a-z]{1,19})(?![\p{L}\p{N}])/gu;
+// Capitalized words, accents included, plus Mc names. Other mixed-case words (GitHub) and acronyms (QA) are left out on purpose.
+const EN_NAME = /(?<![\p{L}\p{N}])((?:Mc)?\p{Lu}\p{Ll}{1,19})(?![\p{L}\p{N}])/gu;
 const EN_DATE = /\b\d{1,2}[/-]\d{1,2}(?:[/-]\d{2,4})?\b/gu;
 
 function pushRisk(found, text, category) {
@@ -132,7 +133,7 @@ function englishSoleHits(raw) {
 }
 
 function keepLongestNameHits(matches) {
-  const longest = matches.filter(hit => !matches.some(other => other !== hit && other.text.includes(hit.text)));
+  const longest = matches.filter(hit => !matches.some(other => other.text !== hit.text && other.text.includes(hit.text)));
   return mergeRisks(longest);
 }
 
@@ -261,6 +262,14 @@ function soleRoleResiduals(draft, risks) {
   return found;
 }
 
+// Every written form of one weekday: Monday/Mon, or 月曜日/月曜/(月)/（月）.
+function weekdayForms(day, short) {
+  return /^[A-Z]/.test(day) ? [day, short] : [day, short, `(${day[0]})`, `（${day[0]}）`];
+}
+function namesWeekday(value, form) {
+  return /^[A-Z]/.test(form) ? literalSpans(value, form).length > 0 : value.includes(form);
+}
+
 export function residualRisks(draft, risks) {
   const found = [];
   for (const [sourceRiskIndex, risk] of risks.entries()) {
@@ -272,9 +281,9 @@ export function residualRisks(draft, risks) {
     }
     if (risk.category === 'weekday' || risk.category === 'date') {
       for (const [day, short] of WEEKDAYS) {
-        if (risk.text.toLowerCase().includes(day.toLowerCase()) || risk.text.includes(day)) {
-          terms.add(day);
-          if (short) terms.add(short);
+        const forms = weekdayForms(day, short);
+        if (risk.text.toLowerCase().includes(day.toLowerCase()) || forms.some(form => namesWeekday(risk.text, form))) {
+          for (const form of forms) terms.add(form);
         }
       }
     }

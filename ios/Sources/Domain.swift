@@ -77,10 +77,10 @@ enum Domain {
 
   static let jaName = regex(#"(?:[゠-ヿ]|[一-鿿]){1,6}(?:さん|くん|ちゃん|様|氏)"#)
   static let jaDate = regex(#"\d{1,2}月\d{1,2}日|\d{1,2}/\d{1,2}"#)
-  static let jaWeekdayParen = regex(#"\([月火水木金土日]\)"#)
+  static let jaWeekdayParen = regex(#"[(（][月火水木金土日][)）]"#)
   static let jaSoleSource = regex(#"(?:唯一の|一人だけの|ただ一人の|たった一人の|自分だけが|唯一|一人だけ|ただ一人|たった一人|自分だけ)(?:[のがとして、,\s]*)(?:[゠-ヿ一-鿿A-Za-z]+)*(?:担当|リード|リーダー|QA|テスター|検証|リリース|デザイナー|エンジニア|アナリスト|品質)[゠-ヿ一-鿿A-Za-z]*"#)
   static let enSoleSource = regex(#"\b(?:only|sole|single)\b(?:\s+[A-Za-z0-9_.'-]+){0,3}"#, .caseInsensitive)
-  static let enName = regex(#"(?<![\p{L}\p{N}])([A-Z][a-z]{1,19})(?![\p{L}\p{N}])"#)
+  static let enName = regex(#"(?<![\p{L}\p{N}])((?:Mc)?\p{Lu}\p{Ll}{1,19})(?![\p{L}\p{N}])"#)
   static let enDate = regex(#"\b\d{1,2}[/-]\d{1,2}(?:[/-]\d{2,4})?\b"#)
 
   // MARK: words and spans
@@ -143,7 +143,7 @@ enum Domain {
 
   static func keepLongestNameHits(_ m: [Risk]) -> [Risk] {
     let longest = m.enumerated().filter { (i, hit) in
-      !m.enumerated().contains { (j, other) in j != i && includes(other.text, hit.text) }
+      !m.enumerated().contains { (j, other) in other.text != hit.text && includes(other.text, hit.text) }
     }.map { $0.element }
     return mergeRisks([longest])
   }
@@ -262,6 +262,16 @@ enum Domain {
     return found
   }
 
+  /// Every written form of one weekday (weekdayForms in domain.js).
+  static func weekdayForms(_ day: String, _ short: String?) -> [String] {
+    let base = [day, short].compactMap { $0 }
+    guard hasJapanese(day), let first = day.first else { return base }
+    return base + ["(\(first))", "（\(first)）"]
+  }
+  static func namesWeekday(_ value: String, _ form: String) -> Bool {
+    hasJapanese(form) ? includes(value, form) : !literalSpans(value, form).isEmpty
+  }
+
   /// Fixed marks still present in the draft (residualRisks in domain.js). Any hit blocks approval.
   static func residualRisks(_ draft: String, _ risks: [Risk]) -> [Risk] {
     var found: [Risk] = []
@@ -272,9 +282,9 @@ enum Domain {
         for aliases in roleAliases where aliases.contains(where: { termMatches($0, in: risk.text) }) { aliases.forEach(add) }
       }
       if risk.category == "weekday" || risk.category == "date" {
-        for (day, short) in weekdays where risk.text.lowercased().contains(day.lowercased()) || risk.text.contains(day) {
-          add(day)
-          if let s = short { add(s) }
+        for (day, short) in weekdays {
+          let forms = weekdayForms(day, short)
+          if risk.text.lowercased().contains(day.lowercased()) || forms.contains(where: { namesWeekday(risk.text, $0) }) { forms.forEach(add) }
         }
       }
       for term in terms {
