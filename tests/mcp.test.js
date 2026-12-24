@@ -11,7 +11,13 @@ test('MCP stdio handshake, tool discovery and safe Demo result work through the 
     const tools=await client.listTools();assert.deepEqual(tools.tools.map(t=>t.name).sort(),['draft_check_in_question','get_themes','schedule_check_in']);
     assert.match(tools.tools.find(t=>t.name==='get_themes').description,/fictional samples/);
     const response=await client.callTool({name:'get_themes',arguments:{}});assert.equal(response.isError,undefined);
-    const data=JSON.parse(response.content[0].text);assert.equal(data.themes.length,2);
+    const data=JSON.parse(response.content[0].text);assert.equal(data.themes.length,2);assert.match(data.sample,/Sample data/);
+    for(const [name,args,message] of [
+      ['get_themes',{checkin:'check-in-001'},/takes no arguments/],
+      ['draft_check_in_question',{question:'How are you?'},/"question"[^]*request \(required\)/],
+      ['schedule_check_in',{question:'How are you?'},/proposed_date \(required\)/],
+      ['schedule_check_in',{question:'How are you?',proposed_date:'2027-02-30'},/real calendar date/]
+    ]){const refused=await client.callTool({name,arguments:args});assert.equal(refused.isError,true);assert.match(refused.content[0].text,message);}
     data.themes.forEach(t=>assert.deepEqual(Object.keys(t).sort(),['band','summary','title']));
     const drafted=await client.callTool({name:'draft_check_in_question',arguments:{request:'What would help?'}});
     assert.equal(JSON.parse(drafted.content[0].text).inference,'none');

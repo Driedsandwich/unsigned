@@ -2,7 +2,7 @@ import { publicThemes, text } from '../src/domain.js';
 import { DEMO_THEMES } from '../src/fixtures.js';
 export function createTools({ demo = true, loadThemes = async () => [], saveDraft = async () => {} } = {}) {
   return {
-    async get_themes() { return { themes: publicThemes(demo ? DEMO_THEMES : await loadThemes()) }; },
+    async get_themes() { return { ...(demo && { sample: 'Sample data: fictional themes, not team data.' }), themes: publicThemes(demo ? DEMO_THEMES : await loadThemes()) }; },
     async draft_check_in_question({ request }) {
       return { question: text(request, 240), status: 'draft', human_confirmation_required: true, inference: 'none' };
     },
