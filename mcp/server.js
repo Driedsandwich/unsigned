@@ -23,18 +23,18 @@ const tools = createTools({
 });
 const server = new McpServer({ name: 'unsigned', version: '1.0.0' });
 const reply = value => ({ content: [{ type: 'text', text: JSON.stringify(value) }] });
-const safe = fn => async args => { try { return reply(await fn(args)); } catch { return { ...reply({ error: 'Request rejected or local data unavailable' }), isError: true }; } };
+const safe = (fn, error) => async args => { try { return reply(await fn(args)); } catch { return { ...reply({ error }), isError: true }; } };
 server.registerTool('get_themes', {
-  description: 'Aggregated themes and respondent bands only. No individual responses or below-threshold themes.',
+  description: `Aggregated themes and respondent bands only. No individual responses or below-threshold themes.${mode === 'demo' ? ' DEMO MODE: the themes are fictional samples, not team data. Say so when you report them.' : ''}`,
   inputSchema: {}, annotations: { readOnlyHint: true, openWorldHint: false }
-}, safe(tools.get_themes));
+}, safe(tools.get_themes, 'No valid theme snapshot. An administrator exports it with Admin, Settings, Export safe themes for MCP, and saves it as mcp/private/themes.local.json.'));
 server.registerTool('draft_check_in_question', {
   description: 'Return an administrator request as an editable draft. No inference.',
   inputSchema: { request: z.string().trim().min(1).max(240) }, annotations: { readOnlyHint: true, openWorldHint: false }
-}, safe(tools.draft_check_in_question));
+}, safe(tools.draft_check_in_question, 'Request rejected. Use 1 to 240 characters of plain text.'));
 server.registerTool('schedule_check_in', {
   description: 'Save a LOCAL draft only. No scheduling, publishing or external writes. Human confirmation is required.',
-  inputSchema: { question: z.string().trim().min(1).max(240), proposed_date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/) },
+  inputSchema: { question: z.string().trim().min(1).max(240), proposed_date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Use YYYY-MM-DD, for example 2027-01-08.') },
   annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false }
-}, safe(tools.schedule_check_in));
+}, safe(tools.schedule_check_in, 'Draft not saved. Use a real calendar date as YYYY-MM-DD and 1 to 240 characters of question text. If both are right, mcp/private/ is not writable.'));
 await server.connect(new StdioServerTransport());
