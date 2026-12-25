@@ -1,6 +1,6 @@
 # Unsigned
 
-Unsigned is a weekly, one-question team check-in. It helps people share a concern without sending their original writing to an administrator or cloud model. A small on-device model rewrites the text neutrally and flags potentially identifying details. The respondent can edit the rewrite and must approve the current version before sending. Administrators group approved rewrites into broad themes, with small groups suppressed.
+Unsigned is a weekly, one-question team check-in. It helps people share a concern without sending their original writing to an administrator or cloud model. A small on-device model rewrites the text neutrally and flags potentially identifying details. The respondent can edit the rewrite and must approve the current version before sending. Administrators group approved rewrites into broad themes, with small groups suppressed, but they can also read each approved rewrite in the database and link it to an anonymous sign-in (see [Data boundaries and privacy limits](#data-boundaries-and-privacy-limits)).
 
 The application uses Vite and JavaScript. Its CSS and layout come from `prototype/index.html` and `DESIGN.md`: the green palette, stacked private/rewrite editors, desktop timeline, mobile reflow, theme islands, and question tray are retained. `prototype/` and the supplied reference are unchanged. The interface is available in English and Japanese. The full Apache-2.0 license is in `LICENSE`.
 
@@ -13,7 +13,7 @@ npm ci
 npm run dev
 ```
 
-Open the local URL printed by Vite in your own Chrome. Do not open `index.html` directly from the filesystem. No configuration file is needed for Demo mode.
+Open the local URL printed by Vite in your own Chrome. The private rewrite needs Chrome's on-device model (a supplied record reports it working in Chrome 158); where it is unavailable, the form switches to fixed topics and templates. Do not open `index.html` directly from the filesystem. No configuration file is needed for Demo mode.
 
 ```sh
 npm test
@@ -21,7 +21,7 @@ npm run build
 npm run preview
 ```
 
-`build` runs the privacy tests first, then writes `dist/`. `dev` and `preview` bind to localhost. Deploying, publishing, committing, and sending to external applications were not performed for this delivery.
+`build` runs the privacy tests first, then writes `dist/`. `dev` and `preview` bind to localhost.
 
 ## Inference policy and why it exists
 
@@ -62,13 +62,13 @@ The local rewrite and both identifying-detail checks use the **real Firebase AI 
 
 Only when local inference is unavailable does the Demo question helper produce a deterministic, editable question from the supplied request and label it **Cloud fallback (simulated in demo)**; that fallback is not AI inference. `downloadable` and `downloading` mean not yet available to the SDK 13.4.0 preferred route, so those states also use the simulated fallback. Availability is checked inside the shared queue with the same text/English options passed to the SDK. Unknown availability and model failures report failure instead of silently becoming a simulation. Demo models use the SDK public `RequestOptions.baseUrl` set to `http://127.0.0.1:9` with a short timeout: if availability changes between the probe and SDK dispatch, a cloud attempt cannot target an external Firebase endpoint. Such a race fails safely; retry after the device settles. No global transport interception or SDK private API is used.
 
-The fictional cloud fixtures are in `src/fixtures.js`. Demo grouping uses fictional themes and supporting indexes, filtered against the number of matched participant markers; it does not infer topics from submitted text. The default check-in starts with ten fictional responses and ten distinct participant markers. Submission adds the approved response and its separate marker atomically in memory. The same fictional sign-in cannot answer the same question again, including retries; it may answer a different question. **Next fictional respondent** explicitly creates another fictional sign-in and is available only in Demo. Other question IDs start without participants. Reload resets Demo identities, responses and drafts. **Open Demo Admin** does not authenticate with Google.
+The fictional cloud fixtures are in `src/fixtures.js`. Demo grouping sorts the approved rewrites of matched participant markers into three fixed fictional topics by keyword patterns and shows a topic only when at least three rewrites match; no AI model reads the text. The default check-in starts with ten fictional responses and ten distinct participant markers. Submission adds the approved response and its separate marker atomically in memory. The same fictional sign-in cannot answer the same question again, including retries; it may answer a different question. **Next fictional respondent** explicitly creates another fictional sign-in and is available only in Demo. Other question IDs start without participants. Reload resets Demo identities, responses and drafts. **Open Demo Admin** does not authenticate with Google.
 
 A missing configuration file is different from a broken configuration. Malformed or incomplete present configuration stops startup; it never silently falls back to Demo. The loader also recognizes Vite's HTML fallback for a missing public file.
 
 ## Judge sandbox
 
-1. Open the configured Firebase Hosting URL in a supported Chrome browser. Click **Try it as a judge (fictional team, nothing saved)** or open the same URL with `?sandbox=1`. No login is required.
+1. This repository does not list a public URL, and the sandbox appears only in an installation with a real Firebase configuration (see [Configure Firebase locally](#configure-firebase-locally)); without one, use Demo mode from [Run locally](#run-locally). Open the configured installation in a supported Chrome browser. Click **Try it as a judge (fictional team, nothing saved)** or open the same URL with `?sandbox=1`. No login is required.
 2. In **Admin → Themes**, enter a fictional request such as “Ask what would make handoffs easier.” Click **Generate draft**, check the SDK’s execution label, then click **Use draft**.
 3. In **Questions**, click **Confirm and open for responses**. The respondent form opens in the same tab, with ten fictional responses already approved for this check-in.
 4. Click **Insert example** to try the private rewrite and risk checks. Check **Ran on device**, review the draft, tick **I approve this version**, then click **Send approved response**.
@@ -161,7 +161,7 @@ For an MCP client, configure the executable directly so npm's startup output doe
 
 The exact client configuration container above is an illustrative shape; your client's format is **未確認**. The Node command and stdio transport were exercised by the included integration test.
 
-- `get_themes`: returns only `{themes: [{title, summary, band}]}`. Default Demo mode uses fictional themes.
+- `get_themes`: returns `{themes: [{title, summary, band}]}`. Default Demo mode uses fictional themes and adds a `sample` field that says so.
 - `draft_check_in_question`: accepts `{request}` and returns it as an editable question draft with `inference: none`. It does not infer anything.
 - `schedule_check_in`: accepts `{question, proposed_date: "YYYY-MM-DD"}` and writes an owner-readable local JSON draft under ignored `mcp/private/`. It returns `scheduled: false` and `human_confirmation_required: true`. It never writes to Firebase, schedules a job, or publishes anything.
 
@@ -177,7 +177,7 @@ Raw answers, individual approved answers, evidence indexes, and below-threshold 
 
 `npm test` runs Node tests covering policy enforcement, private-token routing, SDK source checks, serial execution, streamed/stale results, source-first risk detection, risk-aware prompts, deterministic and semantic draft checks, approval/retention resets, Demo device preference and request-based fallback, participant joins and thresholds, Demo one-sign-in participation, two-field response projection, configuration handling, and MCP boundaries/stdio. It also checks both supplied Chrome rewrite regressions, nonblocking semantic errors/timeouts and sentence claims, literal advisory spans, stage-only diagnostics, the 60-second deadline with fake timers, late-result rejection, source-index validation, lazy service initialization/retry, shared inference queue, Demo flows, and the production chunk graph and size budget. Sandbox tests check configuration gating, tab-memory lifecycle, and the actual Firebase AI SDK's cloud request and App Check header with intercepted transport. DOM IDs and event references across the entry and deferred admin template are checked statically. AI responses are mocked and Chrome’s local model is not exercised by these tests.
 
-`npm run build` runs the Node suite before Vite bundling. It also emits `dist/.vite/manifest.json` for inspecting import boundaries. A local headless Chromium check used the built app and intercepted external requests. It covered Demo gating, the sandbox flow, SDK labels, the App Check header, reload, and exit. The browser's model and remote services were mocked. Current execution results and limitations are recorded in the delivery report outside the repo.
+`npm run build` runs the Node suite before Vite bundling. It also emits `dist/.vite/manifest.json` for inspecting import boundaries. A local headless Chromium check used the built app and intercepted external requests. It covered Demo gating, the sandbox flow, SDK labels, the App Check header, reload, and exit. The browser's model and remote services were mocked.
 
 ### Firestore Rules Emulator
 
